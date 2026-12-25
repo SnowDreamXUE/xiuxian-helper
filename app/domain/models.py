@@ -7,23 +7,9 @@ from enum import StrEnum
 
 
 class RealmRequestStatus(StrEnum):
-    REQUESTED = "requested"
     WAITING_RESULT = "waiting_result"
-    CAPTCHA_DETECTED = "captcha_detected"
-    WAITING_AFTER_CAPTCHA = "waiting_after_captcha"
-    PARSING = "parsing"
     COMPLETED = "completed"
-    PARTIAL = "partial"
     EXPIRED = "expired"
-    CANCELLED = "cancelled"
-
-
-class ReminderStatus(StrEnum):
-    PENDING = "pending"
-    DUE = "due"
-    SENT = "sent"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
 
 
 @dataclass(slots=True)
@@ -40,6 +26,7 @@ class ParsedSection:
     source_kind: str
     phase: str
     section_index: int | None
+    content: str = ""
     spirit_stone_gain: int = 0
     spirit_stone_loss: int = 0
     cultivation_gain: int = 0
@@ -68,11 +55,11 @@ class PendingRealmRequest:
     request_key: str
     group_openid: str
     user_openid: str
+    user_qq_name: str | None
     command_message_key: str
     requested_at: datetime
     expires_at: datetime
-    status: RealmRequestStatus = RealmRequestStatus.REQUESTED
-    captcha_detected_at: datetime | None = None
+    status: RealmRequestStatus = RealmRequestStatus.WAITING_RESULT
     matched_source_message_key: str | None = None
     match_confidence: str | None = None
     failure_reason: str | None = None

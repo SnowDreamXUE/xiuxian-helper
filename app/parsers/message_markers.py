@@ -1,18 +1,5 @@
 from __future__ import annotations
 
-import re
-
-_CAPTCHA_PATTERNS = (
-    re.compile(r"验证码"),
-    re.compile(r"请完成验证"),
-    re.compile(r"滑块验证"),
-    re.compile(r"安全验证"),
-)
-
-
-def is_captcha_message(content: str) -> bool:
-    return any(pattern.search(content) for pattern in _CAPTCHA_PATTERNS)
-
 
 def is_realm_result_message(content: str) -> bool:
     markers = ("此行探毕", "🧭秘域探险", "【离开】")

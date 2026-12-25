@@ -16,6 +16,7 @@ class InboundMessage:
     is_at_assistant: bool
     reply_to_message_key: str | None = None
     mentioned_user_openids: tuple[str, ...] = ()
+    user_qq_name: str | None = None
 
 
 class MessageSender(Protocol):

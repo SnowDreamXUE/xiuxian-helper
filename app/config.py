@@ -30,21 +30,18 @@ class DatabaseConfig:
 class QQConfig:
     app_id: str = ""
     app_secret: str = ""
-    assistant_bot_openid: str = ""
 
 
 @dataclass(frozen=True)
 class RealmConfig:
     request_timeout_seconds: int = 600
-    captcha_wait_timeout_seconds: int = 600
 
 
 @dataclass(frozen=True)
-class ReminderConfig:
-    enabled: bool = True
-    before_minutes: int = 5
-    scan_interval_seconds: int = 15
-    retry_limit: int = 3
+class WebConfig:
+    enabled: bool = False
+    bind_host: str = "127.0.0.1"
+    port: int = 8080
 
 
 @dataclass(frozen=True)
@@ -55,9 +52,7 @@ class AppConfig:
     database: DatabaseConfig
     qq: QQConfig
     realm: RealmConfig
-    reminder: ReminderConfig
-    capture_messages: bool = True
-    capture_dir: str = "capture"
+    web: WebConfig
 
 
 def _env_or_empty(name: str) -> str:
@@ -75,11 +70,9 @@ def load_config(path: str | Path = "config.toml") -> AppConfig:
     db = raw.get("database", {})
     qq = raw.get("qq", {})
     realm = raw.get("realm", {})
-    reminder = raw.get("reminder", {})
-    capture = raw.get("capture", {})
+    web = raw.get("web", {})
 
-    configured_password = db.get("password", "")
-    db_password = str(configured_password) if configured_password else _env_or_empty(db.get("password_env", "XIUXIAN_DB_PASSWORD"))
+    db_password = str(db.get("password", ""))
     return AppConfig(
         timezone=app.get("timezone", "Asia/Shanghai"),
         log_level=app.get("log_level", "INFO"),
@@ -96,18 +89,13 @@ def load_config(path: str | Path = "config.toml") -> AppConfig:
         qq=QQConfig(
             app_id=str(qq.get("app_id", "")) or _env_or_empty(qq.get("app_id_env", "QQBOT_APP_ID")),
             app_secret=str(qq.get("app_secret", "")) or _env_or_empty(qq.get("app_secret_env", "QQBOT_APP_SECRET")),
-            assistant_bot_openid=str(qq.get("assistant_bot_openid", "")) or _env_or_empty(qq.get("assistant_bot_openid_env", "QQBOT_ASSISTANT_OPENID")),
         ),
         realm=RealmConfig(
             request_timeout_seconds=int(realm.get("request_timeout_seconds", 600)),
-            captcha_wait_timeout_seconds=int(realm.get("captcha_wait_timeout_seconds", 600)),
         ),
-        reminder=ReminderConfig(
-            enabled=bool(reminder.get("enabled", True)),
-            before_minutes=int(reminder.get("before_minutes", 5)),
-            scan_interval_seconds=int(reminder.get("scan_interval_seconds", 15)),
-            retry_limit=int(reminder.get("retry_limit", 3)),
+        web=WebConfig(
+            enabled=bool(web.get("enabled", False)),
+            bind_host=str(web.get("bind_host", "127.0.0.1")),
+            port=int(web.get("port", 8080)),
         ),
-        capture_messages=bool(capture.get("enabled", True)),
-        capture_dir=str(capture.get("dir", "capture")),
     )

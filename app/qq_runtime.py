@@ -12,21 +12,13 @@ from app.application.message_router import MessageRouter
 from app.application.realm_request_service import RealmRequestManager
 from app.config import AppConfig, load_config
 from app.infrastructure.qq.interfaces import InboundMessage
-from app.infrastructure.qq.message_capture import MessageCapture
 from app.infrastructure.persistence.database import create_engine, create_schema, create_session_factory
-from app.infrastructure.persistence.repositories import BotIdentityBindingRepository
-from app.logging_config import configure_logging
+from app.infrastructure.persistence.repositories import GroupRepository, RealmSettlementRepository
+from app.logging_config import configure_logging, group_logging_context
 
 logger = logging.getLogger(__name__)
 _MENTION_RE = re.compile(r"<@!?[^>]+>\s*")
 _MENTION_ID_RE = re.compile(r"<@!?([^>]+)>")
-
-
-def _message_time(message: GroupMessage) -> datetime:
-    timestamp = getattr(message, "timestamp", None)
-    if isinstance(timestamp, datetime):
-        return timestamp
-    return datetime.now(timezone.utc)
 
 
 class XiuxianBotClient(botpy.Client):
@@ -36,15 +28,14 @@ class XiuxianBotClient(botpy.Client):
         self.config = config
         self.request_manager = RealmRequestManager(
             timeout_seconds=config.realm.request_timeout_seconds,
-            captcha_timeout_seconds=config.realm.captcha_wait_timeout_seconds,
         )
         self.db_engine = create_engine(config.database)
         self.db_session_factory = create_session_factory(self.db_engine)
         self.router = MessageRouter(
             self.request_manager,
-            BotIdentityBindingRepository(self.db_session_factory),
+            group_repository=GroupRepository(self.db_session_factory),
+            receipt_repository=RealmSettlementRepository(self.db_session_factory),
         )
-        self.message_capture = MessageCapture(config.capture_dir, config.capture_messages)
 
     async def on_ready(self) -> None:
         # botpy 1.2.1 exposes the public group message intent but does not
@@ -64,18 +55,23 @@ class XiuxianBotClient(botpy.Client):
         await self._handle_group_message(message, is_at_assistant=False)
 
     async def _handle_group_message(self, message: GroupMessage, is_at_assistant: bool) -> None:
+        with group_logging_context(getattr(message, "group_openid", None)):
+            await self._handle_group_message_in_context(message, is_at_assistant)
+
+    async def _handle_group_message_in_context(self, message: GroupMessage, is_at_assistant: bool) -> None:
         content = (message.content or "").strip()
         normalized_content = _MENTION_RE.sub("", content).strip()
         sender = getattr(getattr(message, "author", None), "member_openid", None) or "unknown"
+        user_qq_name = (
+            getattr(getattr(message, "member", None), "nick", None)
+            or getattr(getattr(message, "author", None), "username", None)
+        )
         mentioned_users = tuple(_MENTION_ID_RE.findall(content))
         command_like = _MENTION_RE.sub("", content).strip()
         has_mention = bool(_MENTION_ID_RE.search(content))
+        is_realm_command = command_like == "秘域结算"
         is_command_mention = has_mention and command_like in {
-            "秘域结算",
-            "秘域统计",
             "日常",
-            "师徒状态",
-            "师徒提醒",
             "帮助",
             "help",
         }
@@ -87,15 +83,10 @@ class XiuxianBotClient(botpy.Client):
             sender_openid=sender,
             message_key=str(message.id),
             content=normalized_content,
-            is_at_assistant=is_at_assistant or is_command_mention,
+            is_at_assistant=is_at_assistant or is_realm_command or is_command_mention,
             reply_to_message_key=getattr(getattr(message, "message_reference", None), "message_id", None),
             mentioned_user_openids=mentioned_users,
-        )
-        self.message_capture.write(
-            event_type="group_at_message_create" if is_at_assistant else "group_message_create",
-            message=message,
-            content=content,
-            sender_openid=sender,
+            user_qq_name=user_qq_name,
         )
         logger.debug(
             "收到群消息 at_assistant=%s group=%s sender=%s message=%s raw_content=%r",
@@ -105,20 +96,13 @@ class XiuxianBotClient(botpy.Client):
             inbound.message_key,
             content,
         )
-        result = await self.router.handle(inbound, _message_time(message))
+        result = await self.router.handle(inbound, datetime.now(timezone.utc))
         if result.request_match is not None:
             logger.debug(
                 "秘域消息匹配结果 matched=%s reason=%s request=%s",
                 result.request_match.request is not None,
                 result.request_match.reason,
                 result.request_match.request.request_key if result.request_match.request else None,
-            )
-        if result.parse_result is not None:
-            logger.info(
-                "秘域结算解析完成 status=%s sections=%s rewards=%s",
-                result.parse_result.parse_status,
-                len(result.parse_result.sections),
-                sum(len(section.rewards) for section in result.parse_result.sections),
             )
         if result.sender_identity_learned:
             logger.info(

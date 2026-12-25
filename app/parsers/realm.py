@@ -32,7 +32,7 @@ def _amount_after(pattern: str, body: str) -> int:
 
 
 def _parse_common(body: str, source_kind: str, phase: str, index: int | None) -> ParsedSection:
-    section = ParsedSection(source_kind=source_kind, phase=phase, section_index=index)
+    section = ParsedSection(source_kind=source_kind, phase=phase, section_index=index, content=body.strip())
     section.spirit_stone_gain = _amount_after(r"(?:获得|获|得)灵石\s*([+\-]?[\d,，.]+(?:万|亿|兆)?)", body)
     section.spirit_stone_loss = _amount_after(r"(?:付出|损失)灵石\s*([\d,，.]+(?:万|亿|兆)?)", body)
     section.cultivation_gain = _amount_after(r"(?:获得)?修为\s*\+?([\d,，.]+(?:万|亿|兆)?)", body)
@@ -48,16 +48,14 @@ def _parse_common(body: str, source_kind: str, phase: str, index: int | None) ->
         if name in {"探险", "秘域", "获得修为", "付出灵石"}:
             continue
         quality = reward_match.group("quality")
-        prefix = body[max(0, reward_match.start() - 48) : reward_match.start()]
+        prefix = body[max(0, reward_match.start() - 48):reward_match.start()]
         has_acquisition_context = bool(_REWARD_CONTEXT_RE.search(prefix))
         if reward_match.group("quoted_name") and not quality and not has_acquisition_context:
             continue
         category = "skill" if "诀" in name else "pill" if "丹" in name else "item"
         section.rewards.append(Reward(category=category, name=name, quality=quality))
 
-    for match in _ACHIEVEMENT_RE.finditer(body):
-        section.achievements.append(match.group(1).strip())
-
+    section.achievements.extend(match.group(1).strip() for match in _ACHIEVEMENT_RE.finditer(body))
     return section
 
 
@@ -76,20 +74,15 @@ def parse_realm_message(text: str) -> RealmParseResult:
 
     settlement_match = _SETTLEMENT_RE.search(text)
     if settlement_match:
-        settlement = _parse_common(settlement_match.group("body"), "settlement", "settlement", None)
-        sections.append(settlement)
+        sections.append(_parse_common(settlement_match.group("body"), "settlement", "settlement", None))
 
     achievements = [match.group(1).strip() for match in _ACHIEVEMENT_RE.finditer(text)]
-    if achievements:
-        target = sections[-1] if sections else None
-        if target:
-            target.achievements.extend(achievement for achievement in achievements if achievement not in target.achievements)
+    if achievements and sections:
+        target = sections[-1]
+        target.achievements.extend(item for item in achievements if item not in target.achievements)
 
     if not sections:
-        return RealmParseResult(realm_name, route_text, [], "failed", ["没有识别到秘域事件或此行探毕结算"])
+        return RealmParseResult(realm_name, route_text, [], "failed", ["没有识别到秘域结算内容"])
 
-    if not settlement_match:
-        status = "partial"
-    else:
-        status = "success"
+    status = "success" if settlement_match else "partial"
     return RealmParseResult(realm_name, route_text, sections, status)
