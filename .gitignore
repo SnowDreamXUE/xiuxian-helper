@@ -2,3 +2,12 @@ doc/
 
 
 
+
+__pycache__/
+*.py[cod]
+.venv/
+config.toml
+log/
+capture/
+tests/
+

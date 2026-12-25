@@ -1,0 +1,65 @@
+[app]
+# 业务展示时区。小小修仙时间按中国标准时间展示。
+timezone = "Asia/Shanghai"
+# 开发阶段使用 DEBUG，生产环境可改为 INFO。
+log_level = "DEBUG"
+# 日志目录，相对于项目根目录，按天轮转。
+log_dir = "log"
+
+[database]
+# Docker MySQL 映射到宿主机的地址。
+host = "127.0.0.1"
+# Docker MySQL 映射端口。
+port = 3007
+# 已创建的数据库名称。
+name = "xiuxian_helper"
+# MySQL 登录用户名。
+user = "xiuxian"
+# MySQL 登录密码。建议只写入被 .gitignore 忽略的本地 config.toml。
+password = ""
+# 如果 password 留空，则从此环境变量读取密码。
+password_env = "XIUXIAN_DB_PASSWORD"
+# 连接池常驻连接数。
+pool_size = 5
+# 超出连接池后的临时连接上限。
+max_overflow = 10
+
+[qq]
+# QQ 官方机器人 AppID。
+app_id_env = "QQBOT_APP_ID"
+# QQ 官方机器人 AppSecret。不要提交到版本库。
+app_secret_env = "QQBOT_APP_SECRET"
+# 辅助机器人自身 openid，可用于过滤自身消息。
+assistant_bot_openid_env = "QQBOT_ASSISTANT_OPENID"
+# 小小修仙每个群的 member_openid 映射。群事件不提供 QQ 号，请从已确认的群消息中填写。
+[qq.xiaoxiao_group_member_openids]
+# "群 openid" = "小小修仙在该群的 member_openid"
+
+[realm]
+# 用户发送“@辅助机器人 秘域结算”后，等待结果的秒数。
+request_timeout_seconds = 600
+# 检测到验证码后继续等待的秒数。
+captcha_wait_timeout_seconds = 600
+
+[reminder]
+# 是否启用师徒传功提醒。
+enabled = true
+# 可传功时间前多少分钟提醒。
+before_minutes = 5
+# 提醒扫描间隔。
+scan_interval_seconds = 15
+# 单条提醒最多尝试次数。
+retry_limit = 3
+
+[web]
+# 是否允许数据库配置开启网页 API。
+enabled_from_db = false
+# 网页 API 监听地址。
+bind_host = "127.0.0.1"
+# 网页 API 监听端口。
+port = 8080
+
+[capture]
+# 开发阶段把收到的群消息写入本地 JSONL，供测试重放使用，不写入 MySQL。
+enabled = true
+dir = "capture"

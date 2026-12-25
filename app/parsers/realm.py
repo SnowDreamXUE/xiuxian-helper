@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import re
+
+from app.domain.models import ParsedSection, RealmParseResult, Reward
+from app.parsers.numbers import parse_amount, parse_percent
+
+_SECTION_RE = re.compile(
+    r"(?P<header>[【\[](?:进入|一|二|三|离开)[】\]])"
+    r"(?P<body>.*?)"
+    r"(?=(?:[【\[](?:进入|一|二|三|离开)[】\]])|此行探毕|$)",
+    re.S,
+)
+_ROUTE_RE = re.compile(r"🗺️路线：(?P<route>.+)")
+_REALM_RE = re.compile(r"秘域探险\s*[·•]\s*(?P<realm>[^\n]+)")
+_SETTLEMENT_RE = re.compile(r"此行探毕，(?P<body>[^\n]+)")
+_REWARD_RE = re.compile(
+    r"(?:[「『](?P<quoted_name>[^」』]+)[」』]|"
+    r"(?P<plain_name>[\u4e00-\u9fff]{2,12}(?:诀|丹|符)))"
+    r"(?:（(?P<quality>[^）]+)）)?"
+)
+_ACHIEVEMENT_RE = re.compile(r"达成成就：([^\n]+)")
+
+
+def _amount_after(pattern: str, body: str) -> int:
+    match = re.search(pattern, body)
+    return parse_amount(match.group(1)) if match else 0
+
+
+def _parse_common(body: str, source_kind: str, phase: str, index: int | None) -> ParsedSection:
+    section = ParsedSection(source_kind=source_kind, phase=phase, section_index=index)
+    section.spirit_stone_gain = _amount_after(r"(?:获得|获|得)灵石\s*([+\-]?[\d,，.]+(?:万|亿|兆)?)", body)
+    section.spirit_stone_loss = _amount_after(r"(?:付出|损失)灵石\s*([\d,，.]+(?:万|亿|兆)?)", body)
+    section.cultivation_gain = _amount_after(r"(?:获得)?修为\s*\+?([\d,，.]+(?:万|亿|兆)?)", body)
+    section.cultivation_loss = _amount_after(r"(?:损失)修为\s*([\d,，.]+(?:万|亿|兆)?)", body)
+
+    hp = re.search(r"气血(?:折损|损失)约?\s*([\d.]+)%", body)
+    mp = re.search(r"真元(?:折损|损失)约?\s*([\d.]+)%", body)
+    section.hp_loss_percent = parse_percent(hp.group(1)) if hp else None
+    section.mp_loss_percent = parse_percent(mp.group(1)) if mp else None
+
+    for reward_match in _REWARD_RE.finditer(body):
+        name = (reward_match.group("quoted_name") or reward_match.group("plain_name")).strip()
+        if name in {"探险", "秘域", "获得修为", "付出灵石"}:
+            continue
+        quality = reward_match.group("quality")
+        category = "skill" if "诀" in name else "pill" if "丹" in name else "item"
+        section.rewards.append(Reward(category=category, name=name, quality=quality))
+
+    for match in _ACHIEVEMENT_RE.finditer(body):
+        section.achievements.append(match.group(1).strip())
+
+    return section
+
+
+def parse_realm_message(text: str) -> RealmParseResult:
+    realm_match = _REALM_RE.search(text)
+    route_match = _ROUTE_RE.search(text)
+    realm_name = realm_match.group("realm").strip() if realm_match else None
+    route_text = route_match.group("route").strip() if route_match else None
+    sections: list[ParsedSection] = []
+
+    for index, match in enumerate(_SECTION_RE.finditer(text)):
+        header = match.group("header")
+        phase = header.strip("[]【】")
+        source_kind = "leave" if phase == "离开" else "event"
+        sections.append(_parse_common(match.group("body"), source_kind, phase, index))
+
+    settlement_match = _SETTLEMENT_RE.search(text)
+    if settlement_match:
+        settlement = _parse_common(settlement_match.group("body"), "settlement", "settlement", None)
+        sections.append(settlement)
+
+    achievements = [match.group(1).strip() for match in _ACHIEVEMENT_RE.finditer(text)]
+    if achievements:
+        target = sections[-1] if sections else None
+        if target:
+            target.achievements.extend(achievement for achievement in achievements if achievement not in target.achievements)
+
+    if not sections:
+        return RealmParseResult(realm_name, route_text, [], "failed", ["没有识别到秘域事件或此行探毕结算"])
+
+    if not settlement_match:
+        status = "partial"
+    else:
+        status = "success"
+    return RealmParseResult(realm_name, route_text, sections, status)
