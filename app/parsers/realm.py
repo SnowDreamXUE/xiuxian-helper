@@ -19,6 +19,10 @@ _REWARD_RE = re.compile(
     r"(?P<plain_name>[\u4e00-\u9fff]{2,12}(?:诀|丹|符)))"
     r"(?:（(?P<quality>[^）]+)）)?"
 )
+_REWARD_CONTEXT_RE = re.compile(
+    r"(?:获得|得到|收获|翻出|拾起|捡起|取出|寻得|发现|登记到你名下|送到你手中|奖励|"
+    r"一(?:件|枚|颗|本|册|把|柄|张|块|卷|株|只|瓶|份))[^。\n]{0,24}$"
+)
 _ACHIEVEMENT_RE = re.compile(r"达成成就：([^\n]+)")
 
 
@@ -44,6 +48,10 @@ def _parse_common(body: str, source_kind: str, phase: str, index: int | None) ->
         if name in {"探险", "秘域", "获得修为", "付出灵石"}:
             continue
         quality = reward_match.group("quality")
+        prefix = body[max(0, reward_match.start() - 48) : reward_match.start()]
+        has_acquisition_context = bool(_REWARD_CONTEXT_RE.search(prefix))
+        if reward_match.group("quoted_name") and not quality and not has_acquisition_context:
+            continue
         category = "skill" if "诀" in name else "pill" if "丹" in name else "item"
         section.rewards.append(Reward(category=category, name=name, quality=quality))
 

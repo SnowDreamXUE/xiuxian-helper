@@ -3,10 +3,11 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models import PendingRealmRequest as PendingRealmRequestValue
-from app.infrastructure.persistence.models import PendingRealmRequest, ProcessedEvent
+from app.infrastructure.persistence.models import BotIdentityBinding, PendingRealmRequest, ProcessedEvent
 
 
 ACTIVE_REQUEST_STATUSES = ("waiting_result", "captcha_detected", "waiting_after_captcha")
@@ -94,3 +95,46 @@ class ProcessedEventRepository:
         )
         await self.session.flush()
         return True
+
+
+class BotIdentityBindingRepository:
+    def __init__(self, session_factory) -> None:
+        self.session_factory = session_factory
+
+    async def get_sender_member_openid(self, group_openid: str, bot_key: str) -> str | None:
+        async with self.session_factory() as session:
+            statement = (
+                select(BotIdentityBinding.sender_member_openid)
+                .where(BotIdentityBinding.platform == "qq")
+                .where(BotIdentityBinding.bot_key == bot_key)
+                .where(BotIdentityBinding.group_openid == group_openid)
+            )
+            return await session.scalar(statement)
+
+    async def bind(
+        self,
+        group_openid: str,
+        bot_key: str,
+        sender_member_openid: str,
+        verified_by_user_openid: str,
+        verified_at: datetime,
+        source_message_key: str,
+    ) -> None:
+        statement = mysql_insert(BotIdentityBinding).values(
+            platform="qq",
+            bot_key=bot_key,
+            group_openid=group_openid,
+            sender_member_openid=sender_member_openid,
+            verified_by_user_openid=verified_by_user_openid,
+            verified_at=verified_at.replace(tzinfo=None),
+            source_message_key=source_message_key,
+        )
+        statement = statement.on_duplicate_key_update(
+            sender_member_openid=statement.inserted.sender_member_openid,
+            verified_by_user_openid=statement.inserted.verified_by_user_openid,
+            verified_at=statement.inserted.verified_at,
+            source_message_key=statement.inserted.source_message_key,
+        )
+        async with self.session_factory() as session:
+            async with session.begin():
+                await session.execute(statement)

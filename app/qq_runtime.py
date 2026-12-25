@@ -13,6 +13,8 @@ from app.application.realm_request_service import RealmRequestManager
 from app.config import AppConfig, load_config
 from app.infrastructure.qq.interfaces import InboundMessage
 from app.infrastructure.qq.message_capture import MessageCapture
+from app.infrastructure.persistence.database import create_engine, create_schema, create_session_factory
+from app.infrastructure.persistence.repositories import BotIdentityBindingRepository
 from app.logging_config import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -36,9 +38,11 @@ class XiuxianBotClient(botpy.Client):
             timeout_seconds=config.realm.request_timeout_seconds,
             captcha_timeout_seconds=config.realm.captcha_wait_timeout_seconds,
         )
+        self.db_engine = create_engine(config.database)
+        self.db_session_factory = create_session_factory(self.db_engine)
         self.router = MessageRouter(
             self.request_manager,
-            config.qq.xiaoxiao_group_member_openids or {},
+            BotIdentityBindingRepository(self.db_session_factory),
         )
         self.message_capture = MessageCapture(config.capture_dir, config.capture_messages)
 
@@ -69,6 +73,7 @@ class XiuxianBotClient(botpy.Client):
         is_command_mention = has_mention and command_like in {
             "秘域结算",
             "秘域统计",
+            "日常",
             "师徒状态",
             "师徒提醒",
             "帮助",
@@ -115,6 +120,12 @@ class XiuxianBotClient(botpy.Client):
                 len(result.parse_result.sections),
                 sum(len(section.rewards) for section in result.parse_result.sections),
             )
+        if result.sender_identity_learned:
+            logger.info(
+                "已自动识别小小修仙群内身份 group=%s sender=%s",
+                inbound.group_openid,
+                inbound.sender_openid,
+            )
         if result.reply:
             await message.reply(content=result.reply)
 
@@ -126,7 +137,11 @@ def run_bot(config_path: str = "config.toml") -> None:
         raise RuntimeError("config.toml 缺少 QQ app_id 或 app_secret")
     client = XiuxianBotClient(config)
     try:
+        client.loop.run_until_complete(create_schema(client.db_engine))
         client.run(config.qq.app_id, config.qq.app_secret)
     except Exception:
         logger.exception("QQ Bot 登录或运行失败，已隐藏认证凭证")
         raise
+    finally:
+        if not client.loop.is_closed():
+            client.loop.run_until_complete(client.db_engine.dispose())

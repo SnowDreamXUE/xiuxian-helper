@@ -31,9 +31,6 @@ app_id_env = "QQBOT_APP_ID"
 app_secret_env = "QQBOT_APP_SECRET"
 # 辅助机器人自身 openid，可用于过滤自身消息。
 assistant_bot_openid_env = "QQBOT_ASSISTANT_OPENID"
-# 小小修仙每个群的 member_openid 映射。群事件不提供 QQ 号，请从已确认的群消息中填写。
-[qq.xiaoxiao_group_member_openids]
-# "群 openid" = "小小修仙在该群的 member_openid"
 
 [realm]
 # 用户发送“@辅助机器人 秘域结算”后，等待结果的秒数。

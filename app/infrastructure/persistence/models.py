@@ -35,6 +35,21 @@ class Group(Base):
     __table_args__ = (UniqueConstraint("platform", "group_openid", name="uq_group_platform_openid"),)
 
 
+class BotIdentityBinding(Base):
+    __tablename__ = "bot_identity_bindings"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(32), nullable=False, default="qq")
+    bot_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    group_openid: Mapped[str] = mapped_column(String(128), nullable=False)
+    sender_member_openid: Mapped[str] = mapped_column(String(128), nullable=False)
+    verified_by_user_openid: Mapped[str] = mapped_column(String(128), nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    source_message_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("platform", "bot_key", "group_openid", name="uq_bot_identity_group"),
+    )
+
+
 class ProcessedEvent(Base):
     __tablename__ = "processed_events"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

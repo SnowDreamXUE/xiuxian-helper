@@ -31,7 +31,6 @@ class QQConfig:
     app_id: str = ""
     app_secret: str = ""
     assistant_bot_openid: str = ""
-    xiaoxiao_group_member_openids: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -98,10 +97,6 @@ def load_config(path: str | Path = "config.toml") -> AppConfig:
             app_id=str(qq.get("app_id", "")) or _env_or_empty(qq.get("app_id_env", "QQBOT_APP_ID")),
             app_secret=str(qq.get("app_secret", "")) or _env_or_empty(qq.get("app_secret_env", "QQBOT_APP_SECRET")),
             assistant_bot_openid=str(qq.get("assistant_bot_openid", "")) or _env_or_empty(qq.get("assistant_bot_openid_env", "QQBOT_ASSISTANT_OPENID")),
-            xiaoxiao_group_member_openids={
-                str(group_id): str(member_id)
-                for group_id, member_id in qq.get("xiaoxiao_group_member_openids", {}).items()
-            },
         ),
         realm=RealmConfig(
             request_timeout_seconds=int(realm.get("request_timeout_seconds", 600)),
