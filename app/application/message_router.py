@@ -125,11 +125,13 @@ def format_realm_result(parsed) -> str:
         f"{reward.name}{f'（{reward.quality}）' if reward.quality else ''}"
         for reward in rewards
     ) or "无"
+    spirit_stone_net = sum(section.spirit_stone_gain - section.spirit_stone_loss for section in parsed.sections)
+    cultivation_net = sum(section.cultivation_gain - section.cultivation_loss for section in parsed.sections)
     return "\n".join(
         (
             "秘域收获",
-            f"灵石：+{sum(section.spirit_stone_gain for section in parsed.sections)}/-{sum(section.spirit_stone_loss for section in parsed.sections)}",
-            f"修为：+{sum(section.cultivation_gain for section in parsed.sections)}/-{sum(section.cultivation_loss for section in parsed.sections)}",
+            f"灵石：{spirit_stone_net:+}",
+            f"修为：{cultivation_net:+}",
             f"道具：{reward_text}",
         )
     )
