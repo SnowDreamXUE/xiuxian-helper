@@ -25,7 +25,7 @@
 安装依赖：
 
 ```bash
-pip install -e ".[qq]"
+python -m pip install -r requirements.txt
 ```
 
 复制示例配置并填写数据库与 QQ 机器人凭证：
@@ -37,16 +37,23 @@ cp config.example.toml config.toml
 启动机器人：
 
 ```bash
-python run.py --bot
+python run.py
 ```
 
-运行 `python run.py` 会初始化数据库表。配置读取代码位于 `config/loader.py`，配置文件和模板位于项目根目录。本地 `config.toml` 已加入 `.gitignore`。数据库密码填写在 `[database].password`。QQ AppID 和 AppSecret 可填写在配置文件，也可按示例从环境变量读取。
+初始化数据库表后退出：
+
+```bash
+python run.py --init-db
+```
+
+配置读取代码位于 `config/loader.py`，配置文件和模板位于项目根目录。本地 `config.toml` 已加入 `.gitignore`。数据库密码填写在 `[database].password`。QQ AppID 和 AppSecret 可填写在配置文件，也可按示例从环境变量读取。
 
 ## 目录结构
 
 ```text
 .
 ├── run.py
+├── requirements.txt
 ├── config.toml
 ├── config.example.toml
 ├── config/

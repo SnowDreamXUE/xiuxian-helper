@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 from __future__ import annotations
 
 import argparse
@@ -22,14 +23,15 @@ async def initialize_database() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="小小修仙 QQ 机器人助手")
-    parser.add_argument("--bot", action="store_true", help="启动 QQ 机器人")
+    parser.add_argument("--init-db", action="store_true", help="初始化数据库表后退出")
     args = parser.parse_args()
-    if args.bot:
-        from bot.runtime import run_bot
-
-        run_bot()
-    else:
+    if args.init_db:
         asyncio.run(initialize_database())
+        return
+
+    from bot.runtime import run_bot
+
+    run_bot()
 
 
 if __name__ == "__main__":
