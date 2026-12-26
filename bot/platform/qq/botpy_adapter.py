@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.infrastructure.qq.interfaces import InboundMessage, MessageSender
+from bot.platform.qq.interfaces import InboundMessage, MessageSender
 
 
 class BotpyAdapter(MessageSender):

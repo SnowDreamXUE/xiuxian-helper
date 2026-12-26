@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 
-from app.infrastructure.persistence.models import Group, RealmSettlement
+from bot.persistence.models import Group, RealmSettlement
 
 
 class GroupRepository:

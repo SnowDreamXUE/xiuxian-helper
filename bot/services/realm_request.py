@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from app.domain.models import PendingRealmRequest, RealmRequestStatus
+from bot.models.realm import PendingRealmRequest, RealmRequestStatus
 
 
 @dataclass(slots=True)

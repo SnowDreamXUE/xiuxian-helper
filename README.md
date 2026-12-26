@@ -37,20 +37,30 @@ cp config.example.toml config.toml
 启动机器人：
 
 ```bash
-python -m app.main --bot
+python run.py --bot
 ```
 
-本地 `config.toml` 已加入 `.gitignore`。数据库密码填写在 `[database].password`。QQ AppID 和 AppSecret 可填写在配置文件，也可按示例从环境变量读取。
+运行 `python run.py` 会初始化数据库表。配置读取代码位于 `config/loader.py`，配置文件和模板位于项目根目录。本地 `config.toml` 已加入 `.gitignore`。数据库密码填写在 `[database].password`。QQ AppID 和 AppSecret 可填写在配置文件，也可按示例从环境变量读取。
 
 ## 目录结构
 
 ```text
-app/
-├── main.py
-├── config.py
-├── qq_runtime.py
-├── application/
-├── parsers/
-├── domain/
-└── infrastructure/
+.
+├── run.py
+├── config.toml
+├── config.example.toml
+├── config/
+│   └── loader.py
+├── bot/
+│   ├── client.py
+│   ├── runtime.py
+│   ├── handlers/group_message.py
+│   ├── services/
+│   │   ├── message_router.py
+│   │   └── realm_request.py
+│   ├── parsers/
+│   ├── models/
+│   ├── persistence/
+│   └── platform/qq/
+└── web/
 ```

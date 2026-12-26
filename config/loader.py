@@ -59,8 +59,12 @@ def _env_or_empty(name: str) -> str:
     return os.getenv(name, "").strip()
 
 
-def load_config(path: str | Path = "config.toml") -> AppConfig:
-    config_path = Path(path)
+def load_config(path: str | Path | None = None) -> AppConfig:
+    config_path = (
+        Path(path)
+        if path is not None
+        else Path(__file__).resolve().parent.parent / "config.toml"
+    )
     raw = {}
     if config_path.exists():
         with config_path.open("rb") as file:

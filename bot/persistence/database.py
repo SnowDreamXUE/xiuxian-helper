@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
-from app.config import DatabaseConfig
-from app.infrastructure.persistence.models import Base
+from bot.persistence.models import Base
+from config.loader import DatabaseConfig
 
 
 def create_engine(config: DatabaseConfig) -> AsyncEngine:

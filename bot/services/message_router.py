@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from app.application.realm_request_service import MatchResult, RealmRequestManager
-from app.infrastructure.qq.interfaces import InboundMessage
-from app.parsers.message_markers import is_daily_status_message, is_realm_result_message
-from app.parsers.realm import parse_realm_message
+from bot.parsers.markers import is_daily_status_message, is_realm_result_message
+from bot.parsers.realm import parse_realm_message
+from bot.platform.qq.interfaces import InboundMessage
+from bot.services.realm_request import MatchResult, RealmRequestManager
 
 
 @dataclass(slots=True)

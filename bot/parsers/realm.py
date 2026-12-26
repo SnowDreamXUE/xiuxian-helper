@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import re
 
-from app.domain.models import ParsedSection, RealmParseResult, Reward
-from app.parsers.numbers import parse_amount, parse_percent
+from bot.models.realm import ParsedSection, RealmParseResult, Reward
+from bot.parsers.numbers import parse_amount, parse_percent
 
 _SECTION_RE = re.compile(
     r"(?P<header>[【\[](?:进入|一|二|三|离开)[】\]])"
