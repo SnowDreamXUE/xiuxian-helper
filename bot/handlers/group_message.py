@@ -25,9 +25,19 @@ async def handle_group_message(
         normalized_content = _MENTION_RE.sub("", content).strip()
         sender = getattr(getattr(message, "author", None), "member_openid", None) or "unknown"
         user_qq_name = (
-            getattr(getattr(message, "member", None), "nick", None)
-            or getattr(getattr(message, "author", None), "username", None)
+            getattr(message, "member_nick", None)
+            or getattr(getattr(message, "member", None), "nick", None)
         )
+        raw_timestamp = getattr(message, "timestamp", None)
+        if isinstance(raw_timestamp, datetime):
+            occurred_at = raw_timestamp
+        elif isinstance(raw_timestamp, str):
+            try:
+                occurred_at = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
+            except ValueError:
+                occurred_at = None
+        else:
+            occurred_at = None
         mentioned_users = tuple(_MENTION_ID_RE.findall(content))
         is_realm_command = normalized_content == "秘域结算"
         is_command_mention = bool(mentioned_users) and normalized_content in {"日常", "帮助", "help"}
@@ -43,6 +53,7 @@ async def handle_group_message(
             reply_to_message_key=getattr(getattr(message, "message_reference", None), "message_id", None),
             mentioned_user_openids=mentioned_users,
             user_qq_name=user_qq_name,
+            occurred_at=occurred_at,
         )
         logger.debug(
             "收到群消息 at_assistant=%s group=%s sender=%s message=%s raw_content=%r",
@@ -52,6 +63,7 @@ async def handle_group_message(
             inbound.message_key,
             content,
         )
+        logger.debug("群消息是否包含昵称 member_nick_present=%s", bool(user_qq_name))
         result = await router.handle(inbound, datetime.now(timezone.utc))
         if result.request_match is not None:
             logger.debug(

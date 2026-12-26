@@ -50,6 +50,20 @@ class RealmParseResult:
         return next((section for section in self.sections if section.source_kind == "settlement"), None)
 
 
+@dataclass(slots=True, frozen=True)
+class BossBattle:
+    boss_name: str
+
+
+@dataclass(slots=True, frozen=True)
+class BossDefeatSummary:
+    boss_name: str
+    cultivation_gain: int
+    defeated_at: datetime
+    interval_since_previous: int | None
+    average_interval: Decimal | None
+
+
 @dataclass(slots=True)
 class PendingRealmRequest:
     request_key: str

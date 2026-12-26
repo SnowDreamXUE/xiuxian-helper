@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, JSON, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -50,3 +51,24 @@ class RealmSettlement(Base):
     segment_3_text: Mapped[str | None] = mapped_column(Text)
     leave_text: Mapped[str | None] = mapped_column(Text)
     final_text: Mapped[str | None] = mapped_column(Text)
+
+
+class RealmBossDefeat(Base):
+    __tablename__ = "realm_boss_defeats"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    settlement_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("realm_settlements.id", ondelete="CASCADE"),
+        index=True,
+    )
+    source_message_id: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    group_openid: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    user_openid: Mapped[str | None] = mapped_column(String(128), index=True)
+    user_qq_name: Mapped[str | None] = mapped_column(String(128))
+    boss_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    cultivation_gain: Mapped[int | None] = mapped_column(BigInteger)
+    defeated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    exploration_sequence: Mapped[int | None] = mapped_column(BigInteger)
+    interval_since_previous: Mapped[int | None] = mapped_column(BigInteger)
+    average_interval: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))

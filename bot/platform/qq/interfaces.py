@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 
@@ -17,6 +18,7 @@ class InboundMessage:
     reply_to_message_key: str | None = None
     mentioned_user_openids: tuple[str, ...] = ()
     user_qq_name: str | None = None
+    occurred_at: datetime | None = None
 
 
 class MessageSender(Protocol):
