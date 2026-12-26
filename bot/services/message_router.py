@@ -15,6 +15,7 @@ from bot.services.realm_request import MatchResult, RealmRequestManager
 @dataclass(slots=True)
 class RouteResult:
     reply: str | None = None
+    reply_markdown: str | None = None
     request_match: MatchResult | None = None
     sender_identity_learned: bool = False
 
@@ -78,7 +79,7 @@ class MessageRouter:
             )
             if request.command_message_key != message.message_key:
                 return RouteResult(reply="你已有一条秘域结算请求正在等待处理。")
-            return RouteResult(reply="已记录秘域结算请求，完成认证后请等待小小修仙 @你发送结算消息。")
+            return RouteResult()
         if command in {"帮助", "help"}:
             return RouteResult(reply="支持命令：秘域结算。首次使用请发送“日常”识别小小修仙。")
         return RouteResult(reply="无法识别命令，请发送“帮助”查看支持的命令。")
@@ -149,8 +150,10 @@ class MessageRouter:
                 request_timeout=self.request_manager.timeout,
             )
         self.request_manager.mark_completed(match.request)
+        formatted = format_realm_result(parsed, boss_defeat, self.display_timezone)
         return RouteResult(
-            reply=format_realm_result(parsed, boss_defeat, self.display_timezone),
+            reply=formatted,
+            reply_markdown=format_realm_result_markdown(formatted),
             request_match=match,
         )
 
@@ -165,18 +168,21 @@ def format_realm_result(parsed, boss_defeat=None, display_timezone=None) -> str:
     cultivation_net = sum(section.cultivation_gain - section.cultivation_loss for section in parsed.sections)
 
     def format_amount(amount: int) -> str:
+        amount = abs(amount)
         units = ((10**16, "京"), (10**12, "兆"), (10**8, "亿"), (10**4, "万"))
         for divisor, unit in units:
             if abs(amount) >= divisor:
                 value = Decimal(amount) / divisor
                 compact = f"{value:.2f}".rstrip("0").rstrip(".")
-                return f"{amount:+}（{compact}{unit}）"
-        return f"{amount:+}"
+                return f"{amount}（{compact}{unit}）"
+        return str(amount)
 
+    spirit_stone_label = "获得灵石" if spirit_stone_net >= 0 else "损失灵石"
+    cultivation_label = "获得修为" if cultivation_net >= 0 else "损失修为"
     lines = [
         "秘域收获",
-        f"灵石：{format_amount(spirit_stone_net)}",
-        f"修为：{format_amount(cultivation_net)}",
+        f"{spirit_stone_label}：{format_amount(spirit_stone_net)}",
+        f"{cultivation_label}：{format_amount(cultivation_net)}",
     ]
     if boss_defeat is not None:
         defeated_at = boss_defeat.defeated_at
@@ -192,3 +198,17 @@ def format_realm_result(parsed, boss_defeat=None, display_timezone=None) -> str:
             lines.append(f"平均：每{average}次秘域探索击败一次BOSS")
     lines.append(f"道具：{reward_text}")
     return "\n".join(lines)
+
+
+def format_realm_result_markdown(formatted: str) -> str:
+    lines = formatted.splitlines()
+    if not lines:
+        return formatted
+    markdown_lines = [f"## {lines[0]}", ""]
+    for line in lines[1:]:
+        label, separator, value = line.partition("：")
+        if separator:
+            markdown_lines.append(f"- **{label}**：{value}")
+        else:
+            markdown_lines.append(f"- {line}")
+    return "\n".join(markdown_lines)

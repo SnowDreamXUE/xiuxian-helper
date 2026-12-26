@@ -78,5 +78,7 @@ async def handle_group_message(
                 inbound.group_openid,
                 inbound.sender_openid,
             )
-        if result.reply:
+        if result.reply_markdown:
+            await message.reply(msg_type=2, markdown={"content": result.reply_markdown})
+        elif result.reply:
             await message.reply(content=result.reply)

@@ -13,16 +13,17 @@ _SECTION_RE = re.compile(
 )
 _ROUTE_RE = re.compile(r"🗺️路线：(?P<route>.+)")
 _REALM_RE = re.compile(r"秘域探险\s*[·•]\s*(?P<realm>[^\n]+)")
-_SETTLEMENT_RE = re.compile(r"此行探毕，(?P<body>[^\n]+)")
+_SETTLEMENT_RE = re.compile(r"此行探毕[，,](?P<body>.*)$", re.S)
 _REWARD_RE = re.compile(
     r"(?:[「『](?P<quoted_name>[^」』]+)[」』]|"
     r"(?P<plain_name>[\u4e00-\u9fff]{2,12}(?:诀|丹|符)))"
     r"(?:（(?P<quality>[^）]+)）)?"
 )
 _REWARD_CONTEXT_RE = re.compile(
-    r"(?:获得|得到|收获|翻出|拾起|捡起|取出|寻得|发现|登记到你名下|送到你手中|奖励|"
+    r"(?:获得|得到|收获|翻出|拾起|捡起|取出|寻得|发现|登记到你名下|送到你手中|换得|奖励|"
     r"一(?:件|枚|颗|本|册|把|柄|张|块|卷|株|只|瓶|份))[^。\n]{0,24}$"
 )
+_NON_REWARD_CONTEXT_RE = re.compile(r"(?:未用完的备药已带出|未用完.*带出|随行珍宝耐久|携带的珍宝|带入秘域)")
 _ACHIEVEMENT_RE = re.compile(r"达成成就：([^\n]+)")
 
 
@@ -48,9 +49,17 @@ def _parse_common(body: str, source_kind: str, phase: str, index: int | None) ->
         if name in {"探险", "秘域", "获得修为", "付出灵石"}:
             continue
         quality = reward_match.group("quality")
-        prefix = body[max(0, reward_match.start() - 48):reward_match.start()]
+        line_start = body.rfind("\n", 0, reward_match.start()) + 1
+        prefix = body[line_start:reward_match.start()]
+        line_end = body.find("\n", reward_match.start())
+        if line_end == -1:
+            line_end = len(body)
+        line = body[line_start:line_end]
+        if _NON_REWARD_CONTEXT_RE.search(line):
+            continue
+        prefix = re.split(r"[。！？；，]", prefix)[-1]
         has_acquisition_context = bool(_REWARD_CONTEXT_RE.search(prefix))
-        if reward_match.group("quoted_name") and not quality and not has_acquisition_context:
+        if not has_acquisition_context:
             continue
         category = "skill" if "诀" in name else "pill" if "丹" in name else "item"
         section.rewards.append(Reward(category=category, name=name, quality=quality))
