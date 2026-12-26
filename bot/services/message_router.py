@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from bot.parsers.markers import is_daily_status_message, is_realm_result_message
 from bot.parsers.realm import parse_realm_message
@@ -127,11 +128,21 @@ def format_realm_result(parsed) -> str:
     ) or "无"
     spirit_stone_net = sum(section.spirit_stone_gain - section.spirit_stone_loss for section in parsed.sections)
     cultivation_net = sum(section.cultivation_gain - section.cultivation_loss for section in parsed.sections)
+
+    def format_amount(amount: int) -> str:
+        units = ((10**16, "京"), (10**12, "兆"), (10**8, "亿"), (10**4, "万"))
+        for divisor, unit in units:
+            if abs(amount) >= divisor:
+                value = Decimal(amount) / divisor
+                compact = f"{value:.2f}".rstrip("0").rstrip(".")
+                return f"{amount:+}（{compact}{unit}）"
+        return f"{amount:+}"
+
     return "\n".join(
         (
             "秘域收获",
-            f"灵石：{spirit_stone_net:+}",
-            f"修为：{cultivation_net:+}",
+            f"灵石：{format_amount(spirit_stone_net)}",
+            f"修为：{format_amount(cultivation_net)}",
             f"道具：{reward_text}",
         )
     )
